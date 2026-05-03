@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gradient-flow"
+version = "0.1.0"
+description = "A neural network in pure NumPy: hand-derived backprop, loss landscapes, and gradient descent as a discretized ODE."
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "matplotlib>=3.8"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools]
+packages = ["gradient_flow"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
