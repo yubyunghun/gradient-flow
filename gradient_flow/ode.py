@@ -1,0 +1,44 @@
+"""Gradient descent as a numerical ODE solver.
+
+Training follows the gradient flow ODE
+    d theta / dt = -grad L(theta).
+One step of gradient descent with learning rate eta is exactly one step of
+the forward Euler method with time step h = eta. So GD inherits Euler's
+properties: first-order accuracy (global error O(eta)) and a stability limit.
+
+Near a minimum theta*, write theta = theta* + e. Linearizing gives
+e' = -H e, whose solution e(t) = exp(-H t) e(0) always decays when H is
+positive definite. Euler instead gives e_{k+1} = (I - eta H) e_k, which in the
+eigenbasis of H is e_{k+1,i} = (1 - eta lambda_i) e_{k,i}. It decays only if
+|1 - eta lambda_i| < 1 for every i, that is eta < 2 / lambda_max.
+"""
+
+import numpy as np
+
+
+def euler(f, y0, h, steps):
+    y = np.array(y0, dtype=float)
+    path = [y.copy()]
+    for _ in range(steps):
+        y = y + h * f(y)
+        path.append(y.copy())
+    return np.array(path)
+
+
+def rk4(f, y0, h, steps):
+    """Classical fourth-order Runge-Kutta, global error O(h^4)."""
+    y = np.array(y0, dtype=float)
+    path = [y.copy()]
+    for _ in range(steps):
+        k1 = f(y)
+        k2 = f(y + 0.5 * h * k1)
+        k3 = f(y + 0.5 * h * k2)
+        k4 = f(y + h * k3)
+        y = y + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
+        path.append(y.copy())
+    return np.array(path)
+
+
+def gradient_flow_field(grad):
+    """The vector field of the gradient flow, f(theta) = -grad L(theta)."""
+    return lambda theta: -grad(theta)
