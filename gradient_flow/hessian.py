@@ -49,11 +49,15 @@ def spectrum(H):
     return vals[order], vecs[:, order]
 
 
-def power_iteration(grad, theta, iters=200, seed=0, tol=1e-10):
-    """Largest-magnitude Hessian eigenvalue using only Hessian-vector products."""
-    rng = np.random.default_rng(seed)
-    v = rng.standard_normal(len(theta))
-    v /= np.linalg.norm(v)
+def power_iteration(grad, theta, iters=200, seed=0, tol=1e-10, v0=None):
+    """Largest-magnitude Hessian eigenvalue using only Hessian-vector products.
+
+    Pass the previous eigenvector as v0 to warm-start when tracking the
+    sharpness along a training run.
+    """
+    if v0 is None:
+        v0 = np.random.default_rng(seed).standard_normal(len(theta))
+    v = v0 / np.linalg.norm(v0)
     lam = 0.0
     for _ in range(iters):
         w = hvp(grad, theta, v)
