@@ -42,3 +42,18 @@ def rk4(f, y0, h, steps):
 def gradient_flow_field(grad):
     """The vector field of the gradient flow, f(theta) = -grad L(theta)."""
     return lambda theta: -grad(theta)
+
+
+def heavy_ball_field(grad, gamma):
+    """theta'' + gamma theta' + grad L(theta) = 0 as a first-order system.
+
+    The state is y = [theta, v] with v = theta', so
+        theta' = v,    v' = -gamma v - grad L(theta).
+    """
+
+    def f(y):
+        d = len(y) // 2
+        theta, v = y[:d], y[d:]
+        return np.concatenate([v, -gamma * v - grad(theta)])
+
+    return f

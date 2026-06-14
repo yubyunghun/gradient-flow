@@ -1,8 +1,8 @@
 import numpy as np
 
 from gradient_flow.objectives import Quadratic
-from gradient_flow.ode import euler, gradient_flow_field, rk4
-from gradient_flow.optim import gradient_descent
+from gradient_flow.ode import euler, gradient_flow_field, heavy_ball_field, rk4
+from gradient_flow.optim import gradient_descent, heavy_ball
 
 
 def global_error(method, h, T=1.0):
@@ -36,3 +36,16 @@ def test_gd_stability_threshold():
     unstable = gradient_descent(q.grad, theta0, lr=1.01, steps=500)
     assert np.linalg.norm(stable[-1]) < 1e-3
     assert np.linalg.norm(unstable[-1]) > 1e3
+
+
+def test_heavy_ball_converges_to_damped_oscillator():
+    q = Quadratic.from_eigenvalues([1.0, 0.2])
+    theta0 = np.array([1.0, 1.0])
+    gamma, T = 0.8, 5.0
+    h_ref = 1e-3
+    exact = rk4(heavy_ball_field(q.grad, gamma), np.r_[theta0, 0, 0], h_ref, int(T / h_ref))[-1, :2]
+    errors = []
+    for h in [0.02, 0.01]:
+        path = heavy_ball(q.grad, theta0, lr=h**2, beta=1 - gamma * h, steps=int(round(T / h)))
+        errors.append(np.linalg.norm(path[-1] - exact))
+    assert errors[1] < errors[0] / 1.8  # first order in h
