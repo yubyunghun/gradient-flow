@@ -57,3 +57,28 @@ def heavy_ball_field(grad, gamma):
         return np.concatenate([v, -gamma * v - grad(theta)])
 
     return f
+
+
+def linear_flow_solution(H, minimizer, theta0, times):
+    """Exact gradient flow on L = 1/2 (theta - theta*)^T H (theta - theta*).
+
+    theta' = -H (theta - theta*) is linear with constant coefficients, so
+        theta(t) = theta* + exp(-H t) (theta0 - theta*).
+    With H = V diag(lambda) V^T (H symmetric), the matrix exponential is
+    V diag(exp(-lambda t)) V^T: each eigen-direction decays independently
+    at its own rate lambda_i.
+    """
+    lam, V = np.linalg.eigh(H)
+    c0 = V.T @ (np.asarray(theta0, float) - minimizer)  # coordinates in eigenbasis
+    times = np.atleast_1d(times)
+    coords = np.exp(-np.outer(times, lam)) * c0
+    return minimizer + coords @ V.T
+
+
+def linear_gd_solution(H, minimizer, theta0, lr, steps):
+    """Exact gradient descent iterates on the same quadratic: (I - lr H)^k e0."""
+    lam, V = np.linalg.eigh(H)
+    c0 = V.T @ (np.asarray(theta0, float) - minimizer)
+    k = np.arange(steps + 1)[:, None]
+    coords = (1.0 - lr * lam) ** k * c0
+    return minimizer + coords @ V.T

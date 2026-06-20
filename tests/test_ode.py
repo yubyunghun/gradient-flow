@@ -1,7 +1,15 @@
 import numpy as np
 
-from gradient_flow.objectives import Quadratic
-from gradient_flow.ode import euler, gradient_flow_field, heavy_ball_field, rk4
+from gradient_flow.data import linear_regression
+from gradient_flow.objectives import LeastSquares, Quadratic
+from gradient_flow.ode import (
+    euler,
+    gradient_flow_field,
+    heavy_ball_field,
+    linear_flow_solution,
+    linear_gd_solution,
+    rk4,
+)
 from gradient_flow.optim import gradient_descent, heavy_ball
 
 
@@ -27,6 +35,25 @@ def test_gradient_descent_is_euler_on_gradient_flow():
     gd = gradient_descent(q.grad, theta0, lr=0.1, steps=50)
     eu = euler(gradient_flow_field(q.grad), theta0, h=0.1, steps=50)
     assert np.allclose(gd, eu)
+
+
+def test_closed_form_flow_matches_rk4():
+    X, y, _ = linear_regression(n=50, d=3, condition=20)
+    ls = LeastSquares(X, y)
+    theta0 = np.zeros(3)
+    h, steps = 0.005, 600  # h * lambda_max ~ 0.1, well inside RK4's accurate range
+    numeric = rk4(gradient_flow_field(ls.grad), theta0, h, steps)
+    exact = linear_flow_solution(ls.A, ls.minimizer, theta0, h * np.arange(steps + 1))
+    assert np.max(np.abs(numeric - exact)) < 1e-6
+
+
+def test_closed_form_gd_matches_iterates():
+    q = Quadratic.from_eigenvalues([4.0, 0.25], angle=1.0, minimizer=[0.5, 0.5])
+    theta0 = np.array([-1.0, 2.0])
+    assert np.allclose(
+        gradient_descent(q.grad, theta0, 0.3, 40),
+        linear_gd_solution(q.A, q.minimizer, theta0, 0.3, 40),
+    )
 
 
 def test_gd_stability_threshold():

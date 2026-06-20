@@ -51,3 +51,19 @@ class Quadratic(Objective):
         c, s = np.cos(angle), np.sin(angle)
         R = np.array([[c, -s], [s, c]])
         return cls(R @ np.diag(eigenvalues) @ R.T, minimizer)
+
+
+class LeastSquares(Quadratic):
+    """L(w) = 1/(2n) ||X w - y||^2, a quadratic with Hessian X^T X / n."""
+
+    def __init__(self, X, y):
+        n = X.shape[0]
+        A = X.T @ X / n
+        w_star = np.linalg.lstsq(X, y, rcond=None)[0]
+        super().__init__(A, w_star)
+        self.X, self.y = X, y
+        self._offset = 0.5 * np.sum((X @ w_star - y) ** 2) / n
+
+    def loss_and_grad(self, theta):
+        value, g = super().loss_and_grad(theta)
+        return value + self._offset, g
