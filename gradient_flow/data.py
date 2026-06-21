@@ -37,8 +37,9 @@ def linear_regression(n=100, d=2, condition=10.0, noise=0.1, seed=0):
     rng = np.random.default_rng(seed)
     Z = rng.standard_normal((n, d))
     Q, _ = np.linalg.qr(Z)  # orthonormal columns
+    R, _ = np.linalg.qr(rng.standard_normal((d, d)))  # random rotation of the feature space
     scales = np.sqrt(np.geomspace(condition, 1.0, d))
-    X = np.sqrt(n) * Q * scales
+    X = np.sqrt(n) * (Q * scales) @ R.T  # X^T X / n = R diag(scales^2) R^T
     w_true = rng.standard_normal(d)
     y = X @ w_true + noise * rng.standard_normal(n)
     return X, y, w_true
