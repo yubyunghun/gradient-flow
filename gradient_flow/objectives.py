@@ -67,3 +67,19 @@ class LeastSquares(Quadratic):
     def loss_and_grad(self, theta):
         value, g = super().loss_and_grad(theta)
         return value + self._offset, g
+
+
+def scalar_linear_net(target=1.0):
+    """Two-layer linear network with one unit: L(w1, w2) = 1/2 (w1 w2 - target)^2.
+
+    The smallest model with a saddle point (at the origin) and a continuum of
+    minima (the hyperbola w1 w2 = target), so it shows what a Hessian can and
+    cannot say about a critical point.
+    """
+
+    def f(theta):
+        w1, w2 = theta
+        r = w1 * w2 - target
+        return 0.5 * r**2, np.array([r * w2, r * w1])
+
+    return Objective(f, 2)

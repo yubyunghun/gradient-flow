@@ -2,14 +2,16 @@ import numpy as np
 
 from gradient_flow.data import two_moons
 from gradient_flow.hessian import (
+    classify_critical_point,
     condition_number,
     hessian,
     hvp,
     power_iteration,
     restricted_hessian,
+    spectrum,
 )
 from gradient_flow.mlp import MLP
-from gradient_flow.objectives import Quadratic
+from gradient_flow.objectives import Quadratic, scalar_linear_net
 
 
 def random_spd(d, seed=0):
@@ -45,6 +47,16 @@ def test_restricted_hessian():
     A = random_spd(5)
     D = np.linalg.qr(np.random.default_rng(2).standard_normal((5, 2)))[0]
     assert np.allclose(restricted_hessian(Quadratic(A).grad, np.zeros(5), D), D.T @ A @ D, atol=1e-6)
+
+
+def test_second_derivative_test_on_scalar_linear_net():
+    net = scalar_linear_net()
+    vals, _ = spectrum(hessian(net.grad, np.zeros(2)))
+    assert np.allclose(vals, [1, -1], atol=1e-6)
+    assert classify_critical_point(vals) == "saddle"
+    vals, _ = spectrum(hessian(net.grad, np.array([2.0, 0.5])))
+    assert classify_critical_point(vals, tol=1e-6) == "degenerate"  # flat along w1 w2 = 1
+    assert np.isclose(vals[0], 2.0**2 + 0.5**2, atol=1e-6)
 
 
 def test_condition_number():
