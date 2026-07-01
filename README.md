@@ -85,6 +85,71 @@ A step size safe for the sharpest direction leaves the flattest one decaying at 
 
 ![Hessian spectrum](figures/05_hessian_spectrum.png)
 
+## 4. Gradient descent is Euler's method
+
+Training follows the **gradient flow** ODE
+
+$$
+\frac{d\theta}{dt} = -\nabla L(\theta).
+$$
+
+One gradient descent step, $\theta_{k+1} = \theta_k - \eta\nabla L(\theta_k)$, is exactly one forward Euler step with $h = \eta$. To check this on the real network, I solved the flow with RK4 at $h = 0.005$ and measured how far each method lands at $t = 40$. The measured orders of accuracy are **1.03** for gradient descent (Euler, theory: 1) and **4.03** for RK4 (theory: 4). With small learning rates, the gradient-descent paths sit on the continuous trajectory.
+
+![Euler vs RK4](figures/07_euler_vs_rk4.png)
+
+## 5. Stability: why $\eta < 2/\lambda_{\max}$
+
+Linearize the flow at a minimum: $e = \theta - \theta^*$ satisfies $e' = -He$, so $e(t) = e^{-Ht}e(0)$, which always decays. Euler instead gives $e_{k+1} = (I - \eta H)e_k$, which decays only if the spectral radius $\max_i|1-\eta\lambda_i| < 1$:
+
+$$
+\eta < \frac{2}{\lambda_{\max}}.
+$$
+
+Panels (a) and (b) show this on a quadratic. Panels (c) and (d) show it in the network, where something more interesting happens. With $\eta = 0.5$, the threshold is $2/\eta = 4$. The sharpness $\lambda_{\max}(\theta_k)$ **rises during training** and crosses 4 around step 840. The component along the top eigenvector then grows geometrically, a straight line on the log plot. The loss spikes at step 1340. Gradient descent never converges after that: it settles into a period-2 orbit, flipping sign along $v_{\max}$ on 100% of steps. Second differences $\theta_{k+1}-2\theta_k+\theta_{k-1}$ isolate the oscillation from the slow downhill drift. This is the "edge of stability" behavior described by Cohen et al. (2021).
+
+![Stability](figures/06_stability.png)
+
+## 6. An exact solution: the matrix exponential
+
+For least squares, $L(w) = \frac{1}{2n}\lVert Xw-y\rVert^2$, the gradient is $H(w-w^*)$ with $H = X^\top X/n$. The flow is then a linear ODE with constant coefficients, and it can be solved exactly:
+
+$$
+w(t) = w^* + e^{-Ht}(w_0 - w^*), \qquad e^{-Ht} = V\,\mathrm{diag}\!\left(e^{-\lambda_i t}\right)V^\top.
+$$
+
+Each eigen-direction relaxes independently with time constant $1/\lambda_i$, so the path first loses its $v_{\max}$ component and then slides along $v_{\min}$. The closed form gives a ground truth for the solvers. Gradient-descent iterates match $(I-\eta H)^k$ to $4\times10^{-16}$, and RK4 tracks $e^{-Ht}$ to $10^{-7}$.
+
+![Closed form](figures/09_linear_closed_form.png)
+
+## 7. Momentum is a damped oscillator
+
+Heavy-ball momentum, $v_{k+1} = \beta v_k - \eta\nabla L(\theta_k)$ and $\theta_{k+1} = \theta_k + v_{k+1}$, discretizes the second-order ODE
+
+$$
+\theta'' + \gamma\,\theta' + \nabla L(\theta) = 0, \qquad \eta = h^2,\quad \beta = 1-\gamma h.
+$$
+
+On a quadratic, each eigen-direction is the scalar oscillator $x'' + \gamma x' + \lambda x = 0$, with characteristic roots $r = \tfrac12\left(-\gamma \pm \sqrt{\gamma^2 - 4\lambda}\right)$. That gives three regimes: underdamped ($\gamma < 2\sqrt\lambda$), critical ($\gamma = 2\sqrt\lambda$) and overdamped ($\gamma > 2\sqrt\lambda$). Choosing $\beta = (1-\sqrt{\eta\lambda_{\min}})^2 = 0.81$ critically damps the slowest direction ($\gamma = 0.60$ vs $2\sqrt{\lambda_{\min}} = 0.63$). This improves the convergence rate from $1-1/\kappa$ to about $1-1/\sqrt\kappa$. At $\kappa = 100$, that's the difference between $10^{-2}$ and $10^{-12}$ after 150 steps.
+
+![Momentum](figures/08_momentum.png)
+
+## 8. Saddles, valleys and a conserved quantity
+
+The smallest deep network, $L(w_1,w_2) = \tfrac12(w_1w_2-1)^2$, has:
+
+- a **saddle** at the origin, where the Hessian $\begin{pmatrix}0&-1\\-1&0\end{pmatrix}$ has eigenvalues $\pm1$;
+- a **valley of minima** along $w_1w_2 = 1$, where the eigenvalues are $0$ and $w_1^2+w_2^2$. The zero eigenvalue points along the valley, so the second derivative test is inconclusive there.
+
+The gradient flow also conserves a quantity. With $r = w_1w_2-1$,
+
+$$
+\frac{d}{dt}\left(w_1^2 - w_2^2\right) = 2w_1(-rw_2) - 2w_2(-rw_1) = 0,
+$$
+
+so every trajectory rides its own hyperbola $w_1^2 - w_2^2 = \text{const}$. RK4 preserves it to $2\times10^{-8}$. Gradient descent changes it by $\eta^2r^2(w_2^2-w_1^2)$ each step, so the total drift is $O(\eta)$.
+
+![Saddle](figures/10_saddle.png)
+
 ## Layout
 
 ```
@@ -100,8 +165,13 @@ gradient_flow/
   data.py         two moons, sine regression, linear data with a chosen condition number
 experiments/      01-10, one script per figure
 tests/            pytest suite
+docs/             longer derivations
 ```
 
 ## References
 
 - H. Li, Z. Xu, G. Taylor, C. Studer, T. Goldstein. *Visualizing the Loss Landscape of Neural Nets.* NeurIPS 2018.
+- J. Cohen, S. Kaur, Y. Li, J. Z. Kolter, A. Talwalkar. *Gradient Descent on Neural Networks Typically Occurs at the Edge of Stability.* ICLR 2021.
+- B. T. Polyak. *Some methods of speeding up the convergence of iteration methods.* 1964.
+- S. Du, W. Hu, J. Lee. *Algorithmic Regularization in Learning Deep Homogeneous Models: Layers are Automatically Balanced.* NeurIPS 2018.
+- A. Saxe, J. McClelland, S. Ganguli. *Exact solutions to the nonlinear dynamics of learning in deep linear neural networks.* ICLR 2014.
