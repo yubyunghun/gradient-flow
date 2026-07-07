@@ -118,3 +118,22 @@ class MLP:
     def objective(self, X, y):
         """Freeze a dataset and return the loss as a function of theta alone."""
         return Objective(lambda theta: self.loss_and_grad(theta, X, y), self.n_params)
+
+    def minibatch_grad(self, X, y, batch_size):
+        """Stochastic gradient: the gradient on a random minibatch, sampled with replacement.
+
+        Returns g(theta, rng). Sampling with replacement makes g an unbiased
+        estimate of the full gradient with covariance exactly Sigma / batch_size,
+        where Sigma is the covariance of the per-example gradients.
+        """
+        n = X.shape[0]
+
+        def g(theta, rng):
+            idx = rng.integers(0, n, batch_size)
+            return self.loss_and_grad(theta, X[idx], y[idx])[1]
+
+        return g
+
+    def per_example_grads(self, theta, X, y):
+        """Matrix whose row i is the gradient of the loss on example i alone."""
+        return np.array([self.loss_and_grad(theta, X[i:i + 1], y[i:i + 1])[1] for i in range(X.shape[0])])
