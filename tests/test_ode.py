@@ -4,11 +4,13 @@ from gradient_flow.data import linear_regression
 from gradient_flow.objectives import LeastSquares, Quadratic
 from gradient_flow.ode import (
     euler,
+    euler_maruyama,
     gradient_flow_field,
     heavy_ball_field,
     linear_flow_solution,
     linear_gd_solution,
     rk4,
+    stationary_covariance,
 )
 from gradient_flow.optim import gradient_descent, heavy_ball
 
@@ -76,3 +78,28 @@ def test_heavy_ball_converges_to_damped_oscillator():
         path = heavy_ball(q.grad, theta0, lr=h**2, beta=1 - gamma * h, steps=int(round(T / h)))
         errors.append(np.linalg.norm(path[-1] - exact))
     assert errors[1] < errors[0] / 1.8  # first order in h
+
+
+def test_stationary_covariance_solves_lyapunov():
+    rng = np.random.default_rng(0)
+    M = rng.standard_normal((3, 3))
+    H = M @ M.T + np.eye(3)
+    N = rng.standard_normal((3, 3))
+    S = N @ N.T
+    lr = 0.05
+    C = stationary_covariance(H, S, lr)
+    A = np.eye(3) - lr * H
+    assert np.allclose(C, A @ C @ A + lr**2 * S)
+    Cc = stationary_covariance(H, S, lr, discrete=False)
+    assert np.allclose(H @ Cc + Cc @ H, lr * S)
+
+
+def test_euler_maruyama_matches_stationary_covariance():
+    q = Quadratic.from_eigenvalues([2.0, 0.5], angle=0.3)
+    lr = 0.1
+    S = np.diag([1.0, 0.25])
+    f = gradient_flow_field(q.grad)
+    # SGD with noise covariance S per step is Euler-Maruyama with G G^T = lr S
+    path = euler_maruyama(f, np.sqrt(lr) * np.sqrt(S), np.zeros(2), lr, 200_000, seed=1)
+    empirical = np.cov(path[1000:].T)
+    assert np.allclose(empirical, stationary_covariance(q.A, S, lr), rtol=0.06, atol=2e-4)
