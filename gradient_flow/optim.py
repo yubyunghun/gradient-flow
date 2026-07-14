@@ -58,6 +58,37 @@ def heavy_ball(grad, theta0, lr, beta, steps):
     return np.array(path)
 
 
+def newton(grad, hess, theta0, steps, damping=0.0, saddle_free=False, lr=1.0, tol=1e-13):
+    """Newton's method: solve H(theta_k) p = -grad L(theta_k), then theta_{k+1} = theta_k + lr p.
+
+    The step minimizes the local quadratic (second-order Taylor) model. In the
+    eigenbasis of H the solve is a division, p_i = -g_i / lambda_i, so every
+    direction is rescaled by its own curvature and the condition number drops
+    out. Near a nondegenerate minimum the error squares at each step
+    (quadratic convergence).
+
+    Plain Newton jumps to the critical point of the model, which may be a
+    saddle. The saddle-free variant (Dauphin et al., 2014) divides by
+    |lambda_i| instead, so it moves downhill along negative curvature.
+    `damping` adds a constant to the eigenvalues (Levenberg-style), which
+    keeps the step finite in flat directions.
+    """
+    theta = np.array(theta0, dtype=float)
+    path = [theta.copy()]
+    for _ in range(steps):
+        g = grad(theta)
+        if np.linalg.norm(g) < tol:
+            break
+        lam, V = np.linalg.eigh(hess(theta))
+        if saddle_free:
+            lam = np.abs(lam)
+        theta = theta - lr * V @ ((V.T @ g) / (lam + damping))
+        if not np.all(np.isfinite(theta)) or np.linalg.norm(theta) > 1e12:
+            break
+        path.append(theta.copy())
+    return np.array(path)
+
+
 def momentum_to_ode(lr, beta):
     """Time step h and damping gamma of the ODE that heavy ball discretizes."""
     h = np.sqrt(lr)
