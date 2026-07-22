@@ -4,7 +4,7 @@ A neural network written from scratch in NumPy, then studied as a dynamical syst
 
 There is no autograd and no ML framework. Backpropagation is derived by hand with the multivariable chain rule. The 218 parameters live in one vector $\theta \in \mathbb{R}^{218}$, so training is a path through $\mathbb{R}^{218}$. Linear algebra, multivariable calculus and differential equations then explain each part of that path: which way it goes, how fast it moves, and when it breaks.
 
-![Loss landscape and the path gradient descent takes through it](figures/03_landscape.png)
+![Gradient descent moving across the loss landscape](figures/training.gif)
 
 | Subject | Where it shows up |
 | --- | --- |
@@ -52,7 +52,9 @@ The network (2-12-12-2, tanh) reaches 98% training accuracy on two moons with fu
 
 The loss can only be drawn on a 2D slice $\theta(a,b) = c + a\,d_1 + b\,d_2$. Which slice should we use?
 
-Stack the training path $\theta_0,\dots,\theta_K$ as the rows of a matrix $M$, subtract the end point, and take the SVD $M = U\Sigma V^\top$. By the Eckart-Young theorem, the top two right singular vectors span the plane that best fits the path in the least-squares sense. Here that plane captures **99.0%** of the path's squared distance. A random plane through the same point, with the filter normalization of Li et al. (2018), captures **1.8%**, because in high dimensions a random direction is almost orthogonal to any fixed one (figure at the top).
+Stack the training path $\theta_0,\dots,\theta_K$ as the rows of a matrix $M$, subtract the end point, and take the SVD $M = U\Sigma V^\top$. By the Eckart-Young theorem, the top two right singular vectors span the plane that best fits the path in the least-squares sense. Here that plane captures **99.0%** of the path's squared distance. A random plane through the same point, with the filter normalization of Li et al. (2018), captures **1.8%**, because in high dimensions a random direction is almost orthogonal to any fixed one.
+
+![Loss landscape and the path gradient descent takes through it](figures/03_landscape.png)
 
 On the slice, the restricted function $g(a,b) = L(c + a d_1 + b d_2)$ has, by the chain rule,
 
