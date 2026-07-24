@@ -9,8 +9,8 @@ There is no autograd and no ML framework. Backpropagation is derived by hand wit
 | Subject | Where it shows up |
 | --- | --- |
 | **Multivariable calculus** | backprop as the chain rule on Jacobians · gradient checking with Taylor expansions · gradient fields orthogonal to level sets · Hessians and the second derivative test · quadratic (Taylor) models |
-| **Linear algebra** | forward and backward passes as matrix products · SVD/PCA to pick the best 2D slice of $\mathbb{R}^{218}$ · eigendecomposition of the Hessian · condition numbers · change of basis that decouples the dynamics |
-| **Differential equations** | gradient descent as forward Euler on $\theta' = -\nabla L$ · RK4 · stability limit $\eta < 2/\lambda_{\max}$ · matrix-exponential solution of linear systems · momentum as a damped oscillator · conserved quantities |
+| **Linear algebra** | forward and backward passes as matrix products · SVD/PCA to pick the best 2D slice of $\mathbb{R}^{218}$ · eigendecomposition of the Hessian · condition numbers · change of basis that decouples the dynamics · Lyapunov equations solved in an eigenbasis |
+| **Differential equations** | gradient descent as forward Euler on $\theta' = -\nabla L$ · RK4 · stability limit $\eta < 2/\lambda_{\max}$ · matrix-exponential solution of linear systems · momentum as a damped oscillator · conserved quantities · SGD as a stochastic differential equation |
 
 ## Quick start
 
@@ -151,6 +151,32 @@ $$
 so every trajectory rides its own hyperbola $w_1^2 - w_2^2 = \text{const}$. RK4 preserves it to $2\times10^{-8}$. Gradient descent changes it by $\eta^2r^2(w_2^2-w_1^2)$ each step, so the total drift is $O(\eta)$.
 
 ![Saddle](figures/10_saddle.png)
+
+## 9. SGD is a stochastic differential equation
+
+A minibatch gradient is the full gradient plus noise, $g = \nabla L + \xi$, where $\mathrm{Cov}(\xi) = \Sigma/B$ and $\Sigma$ is the covariance of the per-example gradients. (Sampling with replacement makes this exact.) One SGD step, $\theta_{k+1} = \theta_k - \eta\nabla L(\theta_k) - \eta\xi_k$, is then the Euler-Maruyama scheme with time step $\eta$ for
+
+$$
+d\theta = -\nabla L(\theta)\,dt + \sqrt{\eta\,\Sigma/B}\;dW_t .
+$$
+
+Near a minimum the drift is $-H(\theta-\theta^*)$, which makes this an Ornstein-Uhlenbeck process. SGD never settles. It fluctuates around $\theta^*$ with a stationary covariance $C$ that solves a **Lyapunov equation**:
+
+$$
+C = (I-\eta H)\,C\,(I-\eta H) + \frac{\eta^2}{B}\Sigma
+\quad\xrightarrow{\ \eta\to0\ }\quad
+HC + CH = \frac{\eta}{B}\Sigma .
+$$
+
+In the eigenbasis of $H$ this equation decouples entry by entry, $\tilde C_{ij} = \eta\tilde\Sigma_{ij}/\big(B(\lambda_i+\lambda_j)\big)$. Panel (a) checks the cloud of iterates against the predicted ellipses. Taking the trace of the continuous equation gives the average excess loss, and the Hessian cancels:
+
+$$
+\mathbb{E}[L] - L^* = \tfrac12\,\mathrm{tr}(HC) = \frac{\eta\,\mathrm{tr}\,\Sigma}{4B}.
+$$
+
+On the network, the measured noise floor follows this line over an 8× range of $\eta/B$, within a factor of 0.85–1.3. That's close for a model that is only locally quadratic. Halving the learning rate and doubling the batch size have the same effect on where SGD ends up.
+
+![SGD noise](figures/11_sgd_noise.png)
 
 ## Layout
 
