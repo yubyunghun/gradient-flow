@@ -8,7 +8,7 @@ There is no autograd and no ML framework. Backpropagation is derived by hand wit
 
 | Subject | Where it shows up |
 | --- | --- |
-| **Multivariable calculus** | backprop as the chain rule on Jacobians · gradient checking with Taylor expansions · gradient fields orthogonal to level sets · Hessians and the second derivative test · quadratic (Taylor) models |
+| **Multivariable calculus** | backprop as the chain rule on Jacobians · gradient checking with Taylor expansions · gradient fields orthogonal to level sets · Hessians and the second derivative test · quadratic (Taylor) models and Newton's method |
 | **Linear algebra** | forward and backward passes as matrix products · SVD/PCA to pick the best 2D slice of $\mathbb{R}^{218}$ · eigendecomposition of the Hessian · condition numbers · change of basis that decouples the dynamics · Lyapunov equations solved in an eigenbasis |
 | **Differential equations** | gradient descent as forward Euler on $\theta' = -\nabla L$ · RK4 · stability limit $\eta < 2/\lambda_{\max}$ · matrix-exponential solution of linear systems · momentum as a damped oscillator · conserved quantities · SGD as a stochastic differential equation |
 
@@ -177,6 +177,16 @@ $$
 On the network, the measured noise floor follows this line over an 8× range of $\eta/B$, within a factor of 0.85–1.3. That's close for a model that is only locally quadratic. Halving the learning rate and doubling the batch size have the same effect on where SGD ends up.
 
 ![SGD noise](figures/11_sgd_noise.png)
+
+## 10. Newton's method: dividing by the curvature
+
+Gradient descent uses one step size for every direction, which is why the condition number sets its speed. Newton's method instead minimizes the quadratic Taylor model, which means solving the linear system $H p = -\nabla L$. In the eigenbasis of $H$ the solve becomes a division, $p_i = -g_i/\lambda_i$, so each direction is rescaled by its own curvature and $\kappa$ drops out.
+
+- **(a)** On L2-regularized logistic regression, which is strongly convex, the gradient norm goes $10^{-2}, 10^{-3}, 5\times10^{-6}, 10^{-10}, 10^{-17}$. Near the solution the number of correct digits roughly doubles each step (quadratic convergence).
+- **(b)** The model's critical point need not be a minimum. On $L = \tfrac12(w_1w_2-1)^2$, plain Newton converges to the **saddle** from 60% of starting points in $[-2,2]^2$. Saddle-free Newton (Dauphin et al., 2014) divides by $|\lambda_i|$ instead, so negative curvature becomes a reason to move away.
+- **(c)** On the network, plain Newton diverges because the Hessian has negative and nearly zero eigenvalues (section 3). Damped saddle-free Newton beats gradient descent's final loss after 6 iterations. But each iteration builds and diagonalizes a $218\times218$ Hessian at a cost of 436 gradient evaluations, so it wins on iterations, not on compute. That trade-off is why large networks are trained with first-order methods.
+
+![Newton's method](figures/12_newton.png)
 
 ## Layout
 
