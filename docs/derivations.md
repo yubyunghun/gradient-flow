@@ -99,3 +99,58 @@ $$
 $$
 
 At the origin this is $\begin{pmatrix}0&-1\\-1&0\end{pmatrix}$, with eigenvalues $\pm1$: a saddle. On $w_1w_2 = 1$ it becomes $\begin{pmatrix}w_2^2&1\\1&w_1^2\end{pmatrix}$, with determinant $w_1^2w_2^2 - 1 = 0$ and trace $w_1^2+w_2^2$. So the eigenvalues are $0$ and $w_1^2+w_2^2$.
+
+## 7. SGD near a minimum: the Lyapunov equation
+
+Let $e_k = \theta_k - \theta^*$ and linearize the gradient, $\nabla L(\theta_k) \approx He_k$. SGD gives
+
+$$
+e_{k+1} = (I-\eta H)e_k - \eta\xi_k, \qquad \mathbb{E}\,\xi_k = 0,\quad \mathrm{Cov}(\xi_k) = S = \Sigma/B,
+$$
+
+with $\xi_k$ independent of $e_k$. Taking covariances, $C_{k+1} = (I-\eta H)C_k(I-\eta H) + \eta^2S$. A stationary $C$ satisfies
+
+$$
+C = (I-\eta H)C(I-\eta H) + \eta^2 S \iff HC + CH - \eta HCH = \eta S.
+$$
+
+With $H = V\Lambda V^\top$, set $\tilde C = V^\top CV$ and $\tilde S = V^\top SV$. Because $\Lambda$ is diagonal, entry $(i,j)$ of the equation involves only $\tilde C_{ij}$:
+
+$$
+\tilde C_{ij}\left(\lambda_i + \lambda_j - \eta\lambda_i\lambda_j\right) = \eta\tilde S_{ij}
+\quad\Longrightarrow\quad
+\tilde C_{ij} = \frac{\eta\,\tilde S_{ij}}{\lambda_i+\lambda_j-\eta\lambda_i\lambda_j}.
+$$
+
+The denominator equals $\big(1-(1-\eta\lambda_i)(1-\eta\lambda_j)\big)/\eta$, which stays positive exactly when GD is stable, i.e. $\eta < 2/\lambda_{\max}$.
+
+**Excess loss.** With $L - L^* \approx \tfrac12e^\top He$, we get $\mathbb{E}[L-L^*] = \tfrac12\mathrm{tr}(HC)$. Take the trace of $HC + CH = \eta S$ (dropping the $O(\eta^2)$ term) and use $\mathrm{tr}(CH) = \mathrm{tr}(HC)$:
+
+$$
+2\,\mathrm{tr}(HC) = \eta\,\mathrm{tr}\,S \quad\Longrightarrow\quad \mathbb{E}[L-L^*] = \frac{\eta\,\mathrm{tr}\,S}{4} = \frac{\eta\,\mathrm{tr}\,\Sigma}{4B}.
+$$
+
+**Why $\Sigma/B$.** Draw $B$ indices independently and uniformly from $n$ examples. The minibatch gradient is the mean of $B$ i.i.d. per-example gradients $g_{i}$, each with mean $\nabla L$ and covariance $\Sigma = \frac1n\sum_i (g_i-\nabla L)(g_i-\nabla L)^\top$, so its covariance is $\Sigma/B$. (Weight decay adds the same $\lambda\theta$ to every $g_i$ and does not change $\Sigma$.)
+
+## 8. Newton's method converges quadratically
+
+Let $\nabla L(\theta^*) = 0$ with $H^* = \nabla^2L(\theta^*)$ invertible, and assume $\nabla^2 L$ is Lipschitz with constant $M$ near $\theta^*$. With $e_k = \theta_k-\theta^*$, Taylor's theorem with integral remainder gives
+
+$$
+\nabla L(\theta_k) = \int_0^1 \nabla^2L(\theta^* + te_k)\,e_k\,dt = H_k e_k - \int_0^1\big(H_k - \nabla^2L(\theta^*+te_k)\big)e_k\,dt,
+$$
+
+where $H_k = \nabla^2L(\theta_k)$. The Newton step sets $e_{k+1} = e_k - H_k^{-1}\nabla L(\theta_k)$, so
+
+$$
+e_{k+1} = H_k^{-1}\int_0^1\big(H_k - \nabla^2L(\theta^*+te_k)\big)e_k\,dt,
+\qquad
+\lVert e_{k+1}\rVert \le \lVert H_k^{-1}\rVert\, M\lVert e_k\rVert^2\int_0^1(1-t)\,dt = \frac{M\lVert H_k^{-1}\rVert}{2}\lVert e_k\rVert^2 .
+$$
+
+The error is squared at every step, so the number of correct digits doubles. Two things break this on the network:
+
+- if $H$ has a negative eigenvalue, the step $-H^{-1}\nabla L$ moves *uphill* along that eigenvector and can converge to a saddle;
+- if $H$ has eigenvalues near zero, $\lVert H^{-1}\rVert$ is huge and the step overshoots.
+
+Saddle-free Newton replaces $\lambda_i$ with $|\lambda_i| + \delta$, which fixes both. It also gives up the quadratic convergence guarantee.
