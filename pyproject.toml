@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gradient-flow"
-version = "0.1.0"
+version = "0.2.0"
 description = "A neural network in pure NumPy: hand-derived backprop, loss landscapes, and gradient descent as a discretized ODE."
 license = {text = "MIT"}
 requires-python = ">=3.10"

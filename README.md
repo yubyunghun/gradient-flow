@@ -16,8 +16,8 @@ There is no autograd and no ML framework. Backpropagation is derived by hand wit
 
 ```bash
 pip install -e ".[dev]"
-pytest                          # 24 tests: gradients, Hessians, ODE orders of accuracy, ...
-python experiments/run_all.py   # regenerates every figure in figures/ (~2 min)
+pytest                          # 32 tests: gradients, Hessians, ODE orders of accuracy, SGD noise, ...
+python experiments/run_all.py   # regenerates every figure in figures/ (~3 min)
 ```
 
 Each experiment is a standalone script, for example `python experiments/06_stability.py`.
@@ -192,16 +192,16 @@ Gradient descent uses one step size for every direction, which is why the condit
 
 ```
 gradient_flow/
-  mlp.py          MLP on a flat parameter vector, hand-derived backprop
+  mlp.py          MLP on a flat parameter vector, hand-derived backprop, minibatch gradients
   losses.py       MSE and softmax cross-entropy with their gradients
   objectives.py   shared interface; quadratics, least squares, the 2-parameter linear net
   gradcheck.py    finite-difference gradient checks
   hessian.py      Hessian-vector products, full Hessians, power iteration, 2nd-derivative test
-  ode.py          Euler, RK4, gradient-flow and heavy-ball vector fields, closed-form linear flow
-  optim.py        gradient descent and heavy-ball momentum, recording full paths
+  ode.py          Euler, RK4, Euler-Maruyama, gradient-flow and heavy-ball fields, closed forms, Lyapunov
+  optim.py        gradient descent, SGD, heavy-ball momentum, (saddle-free) Newton
   landscape.py    PCA and filter-normalized planes, loss grids, projected gradients
   data.py         two moons, sine regression, linear data with a chosen condition number
-experiments/      01-10, one script per figure
+experiments/      01-12 one script per figure, 13 renders the animation
 tests/            pytest suite
 docs/             longer derivations
 ```
@@ -213,3 +213,9 @@ docs/             longer derivations
 - B. T. Polyak. *Some methods of speeding up the convergence of iteration methods.* 1964.
 - S. Du, W. Hu, J. Lee. *Algorithmic Regularization in Learning Deep Homogeneous Models: Layers are Automatically Balanced.* NeurIPS 2018.
 - A. Saxe, J. McClelland, S. Ganguli. *Exact solutions to the nonlinear dynamics of learning in deep linear neural networks.* ICLR 2014.
+- S. Mandt, M. Hoffman, D. Blei. *Stochastic Gradient Descent as Approximate Bayesian Inference.* JMLR 2017.
+- Y. Dauphin, R. Pascanu, C. Gulcehre, K. Cho, S. Ganguli, Y. Bengio. *Identifying and attacking the saddle point problem in high-dimensional non-convex optimization.* NeurIPS 2014.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
